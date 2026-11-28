@@ -6,8 +6,8 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -67,8 +67,7 @@ public class SkinSwapper {
     }
 
     public static void disableLimbSwap(UUID uuid, String limb) {
-        getActiveLimbSwaps(uuid).remove(limb);
-        regenerateSwappedSkin(uuid);
+        if (getActiveLimbSwaps(uuid).remove(limb) != null) regenerateSwappedSkin(uuid);
     }
 
     public static void enableLimbOverlay(UUID uuid, String limb, String path) {
@@ -77,8 +76,7 @@ public class SkinSwapper {
     }
 
     public static void disableLimbOverlay(UUID uuid, String limb) {
-        getActiveLimbOverlays(uuid).remove(limb);
-        regenerateSwappedSkin(uuid);
+        if (getActiveLimbOverlays(uuid).remove(limb) != null) regenerateSwappedSkin(uuid);
     }
 
     public static void enableLimbTintedOverlay(UUID uuid, String limb, String path, int tintColor) {
@@ -87,8 +85,7 @@ public class SkinSwapper {
     }
 
     public static void disableLimbTintedOverlay(UUID uuid, String limb) {
-        getActiveTintedOverlays(uuid).remove(limb);
-        regenerateSwappedSkin(uuid);
+        if (getActiveTintedOverlays(uuid).remove(limb) != null) regenerateSwappedSkin(uuid);
     }
 
     private static Map<String, String> getActiveLimbSwaps(UUID uuid) {
@@ -111,7 +108,7 @@ public class SkinSwapper {
         PlayerInfo info = mc.getConnection().getPlayerInfo(uuid);
         if (info == null) return;
 
-        ResourceLocation originalLocation = info.getSkinLocation();
+        ResourceLocation originalLocation = info.getSkin().texture();
         NativeImage originalImage = playerOriginalSkinImages.get(uuid);
 
         if (originalImage == null) {
@@ -291,9 +288,9 @@ public class SkinSwapper {
         } catch (Exception ignored) {}
 
         // Default Steve/Alex based on model
-        ResourceLocation defaultRL = player.getModelName().equals("slim") ?
-                new ResourceLocation("minecraft", "textures/entity/alex.png") :
-                new ResourceLocation("minecraft", "textures/entity/steve.png");
+        ResourceLocation defaultRL = player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM ?
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/slim/alex.png") :
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
 
         try {
             var resource = mc.getResourceManager().getResource(defaultRL);
@@ -317,7 +314,7 @@ public class SkinSwapper {
 
     private static NativeImage loadAltImage(String path) {
         if (path == null) return null;
-        ResourceLocation rl = new ResourceLocation("dglib", path);
+        ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("dglib", path);
         Minecraft mc = Minecraft.getInstance();
         try {
             var resource = mc.getResourceManager().getResource(rl);
@@ -369,143 +366,66 @@ public class SkinSwapper {
     }
 
     private static void applyLimbOverlay(NativeImage src, NativeImage dst, String limb) {
-        switch (limb.toLowerCase()) {
-            case "left_arm":
-                blendRect(src, dst, 32, 48, 32, 48, 16, 16);
-                blendRect(src, dst, 48, 48, 48, 48, 16, 16);
-                break;
-            case "right_arm":
-                blendRect(src, dst, 40, 16, 40, 16, 16, 16);
-                blendRect(src, dst, 40, 32, 40, 32, 16, 16);
-                break;
-            case "left_leg":
-                blendRect(src, dst, 16, 48, 16, 48, 16, 16);
-                blendRect(src, dst, 0, 48, 0, 48, 16, 16);
-                break;
-            case "right_leg":
-                blendRect(src, dst, 0, 16, 0, 16, 16, 16);
-                blendRect(src, dst, 0, 32, 0, 32, 16, 16);
-                break;
-            case "head":
-                blendRect(src, dst, 0, 0, 0, 0, 64, 16);
-                blendRect(src, dst, 32, 0, 32, 0, 32, 16);
-                break;
-            case "body":
-                blendRect(src, dst, 16, 16, 16, 16, 24, 16);
-                blendRect(src, dst, 16, 32, 16, 32, 24, 16);
-                break;
-            case "full":
-                copyFullBlend(src, dst);
-                break;
-        }
+        applyLimbTintedOverlay(src, dst, limb, 0xFFFFFFFF);
     }
 
     private static void applyLimbTintedOverlay(NativeImage src, NativeImage dst, String limb, int tintColor) {
-        switch (limb.toLowerCase()) {
-            case "left_arm":
-                blendRectTinted(src, dst, 32, 48, 32, 48, 16, 16, tintColor);
-                blendRectTinted(src, dst, 48, 48, 48, 48, 16, 16, tintColor);
-                break;
-            case "right_arm":
-                blendRectTinted(src, dst, 40, 16, 40, 16, 16, 16, tintColor);
-                blendRectTinted(src, dst, 40, 32, 40, 32, 16, 16, tintColor);
-                break;
-            case "left_leg":
-                blendRectTinted(src, dst, 16, 48, 16, 48, 16, 16, tintColor);
-                blendRectTinted(src, dst, 0, 48, 0, 48, 16, 16, tintColor);
-                break;
-            case "right_leg":
-                blendRectTinted(src, dst, 0, 16, 0, 16, 16, 16, tintColor);
-                blendRectTinted(src, dst, 0, 32, 0, 32, 16, 16, tintColor);
-                break;
-            case "head":
-                blendRectTinted(src, dst, 0, 0, 0, 0, 64, 16, tintColor);
-                blendRectTinted(src, dst, 32, 0, 32, 0, 32, 16, tintColor);
-                break;
-            case "body":
-                blendRectTinted(src, dst, 16, 16, 16, 16, 24, 16, tintColor);
-                blendRectTinted(src, dst, 16, 32, 16, 32, 24, 16, tintColor);
-                break;
-            case "full":
-                copyFullBlendTinted(src, dst, tintColor);
-                break;
-        }
-    }
-
-
-
-    private static void blendRect(NativeImage src, NativeImage dst, int sx, int sy, int dx, int dy, int w, int h) {
-        for (int x = 0; x < w; x++) {
-            for (int y = 0; y < h; y++) {
-                int srcColor = src.getPixelRGBA(sx + x, sy + y);
-                int srcA = (srcColor >> 24) & 0xFF;
-                if (srcA == 0) continue;
-
-                int dstColor = dst.getPixelRGBA(dx + x, dy + y);
-
-                if (srcA == 255) {
-                    dst.setPixelRGBA(dx + x, dy + y, srcColor);
-                } else {
-                    int srcR = (srcColor >> 16) & 0xFF;
-                    int srcG = (srcColor >> 8)  & 0xFF;
-                    int srcB =  srcColor        & 0xFF;
-
-                    int dstR = (dstColor >> 16) & 0xFF;
-                    int dstG = (dstColor >> 8)  & 0xFF;
-                    int dstB =  dstColor        & 0xFF;
-
-                    float alpha = srcA / 255f;
-                    int r = (int)(srcR * alpha + dstR * (1 - alpha));
-                    int g = (int)(srcG * alpha + dstG * (1 - alpha));
-                    int b = (int)(srcB * alpha + dstB * (1 - alpha));
-
-                    int blended = (srcA << 24) | (r << 16) | (g << 8) | b;
-                    dst.setPixelRGBA(dx + x, dy + y, blended);
+        switch (limb.toLowerCase(java.util.Locale.ROOT)) {
+            case "head" -> overlayLayers(src, dst, 0, 0, 32, 0, 32, tintColor);
+            case "body" -> overlayLayers(src, dst, 16, 16, 16, 32, 24, tintColor);
+            case "right_arm" -> overlayLayers(src, dst, 40, 16, 40, 32, 16, tintColor);
+            case "left_arm" -> overlayLayers(src, dst, 32, 48, 48, 48, 16, tintColor);
+            case "right_leg" -> overlayLayers(src, dst, 0, 16, 0, 32, 16, tintColor);
+            case "left_leg" -> overlayLayers(src, dst, 16, 48, 0, 48, 16, tintColor);
+            case "full" -> {
+                for (String part : FULL_OVERLAY_PARTS) {
+                    applyLimbTintedOverlay(src, dst, part, tintColor);
                 }
             }
         }
     }
 
-    private static void blendRectTinted(NativeImage src, NativeImage dst, int sx, int sy, int dx, int dy, int w, int h, int tintColor) {
-        int tintR = (tintColor >> 16) & 0xFF;
-        int tintG = (tintColor >> 8) & 0xFF;
-        int tintB = tintColor & 0xFF;
+    private static final String[] FULL_OVERLAY_PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
 
-        for (int x = 0; x < w; x++) {
-            for (int y = 0; y < h; y++) {
-                int srcColor = src.getPixelRGBA(sx + x, sy + y);
-                int srcA = (srcColor >> 24) & 0xFF;
-                if (srcA == 0) continue;
+    private static void overlayLayers(NativeImage src, NativeImage dst, int baseX, int baseY,
+                                      int outerX, int outerY, int width, int tintColor) {
+        for (int y = 0; y < 16 && baseY + y < dst.getHeight(); y++) {
+            for (int x = 0; x < width; x++) {
+                int base = baseY + y < src.getHeight() ? src.getPixelRGBA(baseX + x, baseY + y) : 0;
+                boolean paintsBase = (base >>> 24) != 0;
+                if (paintsBase) {
+                    int background = dst.getPixelRGBA(baseX + x, baseY + y);
+                    dst.setPixelRGBA(baseX + x, baseY + y, blendOverlay(tint(base, tintColor), background));
+                }
 
-                // Apply tint to source color
-                int srcR = (srcColor >> 16) & 0xFF;
-                int srcG = (srcColor >> 8) & 0xFF;
-                int srcB = srcColor & 0xFF;
-
-                // Blend tint with source (multiply)
-                srcR = (srcR * tintR) / 255;
-                srcG = (srcG * tintG) / 255;
-                srcB = (srcB * tintB) / 255;
-
-                int dstColor = dst.getPixelRGBA(dx + x, dy + y);
-
-                if (srcA == 255) {
-                    dst.setPixelRGBA(dx + x, dy + y, (srcA << 24) | (srcR << 16) | (srcG << 8) | srcB);
-                } else {
-                    int dstR = (dstColor >> 16) & 0xFF;
-                    int dstG = (dstColor >> 8) & 0xFF;
-                    int dstB = dstColor & 0xFF;
-
-                    float alpha = srcA / 255f;
-                    int r = (int)(srcR * alpha + dstR * (1 - alpha));
-                    int g = (int)(srcG * alpha + dstG * (1 - alpha));
-                    int b = (int)(srcB * alpha + dstB * (1 - alpha));
-
-                    int blended = (srcA << 24) | (r << 16) | (g << 8) | b;
-                    dst.setPixelRGBA(dx + x, dy + y, blended);
+                if (outerY + y >= dst.getHeight()) continue;
+                int outer = outerY + y < src.getHeight() ? src.getPixelRGBA(outerX + x, outerY + y) : 0;
+                if (paintsBase) {
+                    // The overlay owns both layers here, including an empty or translucent outer pixel.
+                    dst.setPixelRGBA(outerX + x, outerY + y, (outer >>> 24) == 0 ? 0 : tint(outer, tintColor));
+                } else if ((outer >>> 24) != 0) {
+                    int background = dst.getPixelRGBA(outerX + x, outerY + y);
+                    dst.setPixelRGBA(outerX + x, outerY + y, blendOverlay(tint(outer, tintColor), background));
                 }
             }
         }
+    }
+
+    private static int tint(int pixel, int color) {
+        int high = ((pixel >>> 16) & 255) * ((color >>> 16) & 255) / 255;
+        int mid = ((pixel >>> 8) & 255) * ((color >>> 8) & 255) / 255;
+        int low = (pixel & 255) * (color & 255) / 255;
+        return (pixel & 0xFF000000) | (high << 16) | (mid << 8) | low;
+    }
+
+    private static int blendOverlay(int pixel, int background) {
+        int alpha = pixel >>> 24;
+        if (alpha == 255) return pixel;
+        float weight = alpha / 255f;
+        int high = (int) (((pixel >>> 16) & 255) * weight + ((background >>> 16) & 255) * (1 - weight));
+        int mid = (int) (((pixel >>> 8) & 255) * weight + ((background >>> 8) & 255) * (1 - weight));
+        int low = (int) ((pixel & 255) * weight + (background & 255) * (1 - weight));
+        return (alpha << 24) | (high << 16) | (mid << 8) | low;
     }
 
     private static void copyRect(NativeImage src, NativeImage dst, int sx, int sy, int dx, int dy, int w, int h) {
@@ -518,14 +438,6 @@ public class SkinSwapper {
 
     private static void copyFullImage(NativeImage src, NativeImage dst) {
         copyRect(src, dst, 0, 0, 0, 0, src.getWidth(), src.getHeight());
-    }
-
-    private static void copyFullBlend(NativeImage src, NativeImage dst) {
-        blendRect(src, dst, 0, 0, 0, 0, src.getWidth(), src.getHeight());
-    }
-
-    private static void copyFullBlendTinted(NativeImage src, NativeImage dst, int tintColor) {
-        blendRectTinted(src, dst, 0, 0, 0, 0, src.getWidth(), src.getHeight(), tintColor);
     }
 
     public static void cleanup() {

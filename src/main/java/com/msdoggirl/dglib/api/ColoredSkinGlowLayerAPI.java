@@ -21,7 +21,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setHeadGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/head/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/head/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {
@@ -37,7 +37,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setBodyGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/body/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/body/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {
@@ -53,7 +53,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setRightArmGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/right_arm/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/right_arm/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {
@@ -69,7 +69,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setLeftArmGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/left_arm/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/left_arm/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {
@@ -85,7 +85,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setRightLegGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/right_leg/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/right_leg/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {
@@ -101,7 +101,7 @@ public class ColoredSkinGlowLayerAPI {
     public static void setLeftLegGlowColored(UUID uuid, ResourceLocation mask, int colorARGB, boolean enabled) {
         if (mask == null) return;
         PlayerGlowState state = getOrCreate(uuid);
-        ResourceLocation dynamicLoc = new ResourceLocation("dglib", "glows/dynamic/left_leg/" + uuid.toString().replace("-", ""));
+        ResourceLocation dynamicLoc = ResourceLocation.fromNamespaceAndPath("dglib", "glows/dynamic/left_leg/" + uuid.toString().replace("-", ""));
 
         GlowTextureManager.setGlow(enabled, mask, colorARGB, dynamicLoc,
                 () -> {

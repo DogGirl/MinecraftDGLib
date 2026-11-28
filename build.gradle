@@ -1,92 +1,31 @@
-// ──────────────────────────────────────────────────────
-// plugins – use the plugin DSL so FG6 can create run tasks
-// ──────────────────────────────────────────────────────
 plugins {
-    id 'net.minecraftforge.gradle' version '6.0.23'
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+'
+    id 'java-library'
     id 'maven-publish'
-    id 'org.spongepowered.mixin' version '0.7.+'
+    id 'net.neoforged.moddev' version '2.0.148'
 }
 
-
+layout.buildDirectory = layout.projectDirectory.dir('build/neoforge-1.21.1')
 
 group = 'com.msdoggirl.dglib'
-version = '1.0.0'
-archivesBaseName = 'dglib'
+version = modVersion
+base.archivesName = 'dglib'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-
-mixin {
-    add sourceSets.main, "mixins.dglib.refmap.json"
-    config "mixins.dglib.json"
-}
-
-// ──────────────────────────────────────────────────────
-// Minecraft / Forge
-// ──────────────────────────────────────────────────────
-minecraft {
-    mappings channel: 'parchment', version: '2023.09.03-1.20.1'
-
+neoForge {
+    version = neoVersion
     runs {
-        client {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods { dglib { source sourceSets.main } }
-        }
-        server {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods { dglib { source sourceSets.main } }
-        }
+        client { client(); gameDirectory = file('build/neoforge-1.21.1/run-client') }
+        server { server(); gameDirectory = file('build/neoforge-1.21.1/run-server'); programArgument '--nogui' }
         data {
-            workingDirectory project.file('run')
-            args '--mod', 'seven_systems', '--all',
-                    '--output', file('src/generated/resources/'),
-                    '--existing', file('src/main/resources/')
-            mods { dglib { source sourceSets.main } }
+            data()
+            programArguments.addAll '--mod', 'dglib', '--all', '--output', file('src/generated/resources').absolutePath,
+                    '--existing', file('src/main/resources').absolutePath
         }
-
     }
+    mods { dglib { sourceSet sourceSets.main } }
 }
 
-repositories {
-    mavenCentral()
-    maven { url 'https://repo.spongepowered.org/repository/maven-public/' }
-    maven { url = 'https://maven.tterrag.com/' }
-    maven { url "https://cursemaven.com"}
-    maven {url = "https://maven.valkyrienskies.org"}
-    maven { url = 'https://thedarkcolour.github.io/KotlinForForge/'}
-}
-
-dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0:mapped_parchment_2023.09.03-1.20.1'
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    //implementation fg.deobf("curse.maven:epic-fight-mod-405076:7213635")
-    //implementation fg.deobf("curse.maven:cyberware-visible-modifications-1450029:8394604")
-
-    //implementation fg.deobf("org.valkyrienskies:valkyrienskies-120-forge:${rootProject.vs2_version}")
-    //implementation("org.valkyrienskies.core:api:$vs_core_version")
-    //implementation("org.valkyrienskies.core:internal:$vs_core_version")
-    //implementation("org.valkyrienskies.core:util:$vs_core_version")
-    //implementation("org.valkyrienskies.core:impl:$vs_core_version")
-    //implementation("thedarkcolour:kotlinforforge:$forge_kotlin_version")
-    //implementation fg.deobf("curse.maven:mekanism-268560:6552911")
-
-}
-jar {
-    manifest {
-        attributes(
-                'Specification-Title'     : 'dglib',
-                'Specification-Vendor'    : 'MsDogGirl',
-                'Implementation-Title'    : project.name,
-                'Implementation-Version'  : modVersion,
-                'Implementation-Vendor'   : 'MsDogGirl'
-        )
-    }
+processResources {
+    inputs.property 'modVersion', modVersion
+    filesMatching('META-INF/neoforge.mods.toml') { expand modVersion: modVersion }
 }

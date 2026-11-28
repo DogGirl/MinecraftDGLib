@@ -108,7 +108,6 @@ public class ColorPickerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
-        renderBackground(gui);
         super.render(gui, mouseX, mouseY, partialTick);
 
         if (showPreview) {
@@ -134,12 +133,10 @@ public class ColorPickerScreen extends Screen {
                 int previewScale = (int) (75 * uiScale);
                 previewScale = Math.max(50, Math.min(110, previewScale));
 
-                float rotYaw = (mouseX - width / 2f) * 0.25f;
-                float rotPitch = (mouseY - height / 2f) * 0.15f;
-
-                InventoryScreen.renderEntityInInventoryFollowsMouse(
-                        gui, previewX, previewY, previewScale, rotYaw, rotPitch, previewEntity
-                );
+                InventoryScreen.renderEntityInInventoryFollowsMouse(gui,
+                        previewX - previewScale, previewY - previewScale * 2,
+                        previewX + previewScale, previewY, previewScale,
+                        0.0f, mouseX, mouseY, previewEntity);
             }
 
             pose.popPose();

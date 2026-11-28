@@ -2,9 +2,11 @@ package com.msdoggirl.dglib.capability;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.common.util.INBTSerializable;
 
-public interface IGlowData extends INBTSerializable<CompoundTag> {
+
+public interface IGlowData {
+    CompoundTag serializeNBT();
+    void deserializeNBT(CompoundTag tag);
 
     boolean isHeadGlowing();
     void setHeadGlowing(boolean enabled);

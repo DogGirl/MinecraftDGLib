@@ -1,19 +1,24 @@
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="[1,)"
 license="Attribution-NonCommercial-ShareAlike 4.0 International"
 [[mods]]
 modId="dglib"
-version="1.5_alpha"
+version="${modVersion}"
 displayName="DGLib"
 authors="msdoggirl"
 description='''
   Common code for MsDogGirl's mods. Includes dynamic skin swapping, color picker UI, and emissive skin layer APIs.
   '''
 [[dependencies.dglib]]
-    modId="forge"
-    mandatory=true
-    versionRange="[47,)"
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.267,21.2)"
     ordering="NONE"
+    side="BOTH"
+[[dependencies.dglib]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
     side="BOTH"
 [[mixins]]
 config="mixins.dglib.json"

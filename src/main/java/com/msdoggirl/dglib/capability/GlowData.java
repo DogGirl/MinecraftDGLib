@@ -149,26 +149,26 @@ public class GlowData implements IGlowData {
     public void deserializeNBT(CompoundTag nbt) {
         headGlowing = nbt.getBoolean("HeadEnabled");
         headColor = nbt.getInt("HeadColor");
-        if (nbt.contains("HeadMask")) headMask = new ResourceLocation(nbt.getString("HeadMask"));
+        if (nbt.contains("HeadMask")) headMask = ResourceLocation.parse(nbt.getString("HeadMask"));
 
         bodyGlowing = nbt.getBoolean("BodyEnabled");
         bodyColor = nbt.getInt("BodyColor");
-        if (nbt.contains("BodyMask")) bodyMask = new ResourceLocation(nbt.getString("BodyMask"));
+        if (nbt.contains("BodyMask")) bodyMask = ResourceLocation.parse(nbt.getString("BodyMask"));
 
         rightArmGlowing = nbt.getBoolean("RightArmEnabled");
         rightArmColor = nbt.getInt("RightArmColor");
-        if (nbt.contains("RightArmMask")) rightArmMask = new ResourceLocation(nbt.getString("RightArmMask"));
+        if (nbt.contains("RightArmMask")) rightArmMask = ResourceLocation.parse(nbt.getString("RightArmMask"));
 
         leftArmGlowing = nbt.getBoolean("LeftArmEnabled");
         leftArmColor = nbt.getInt("LeftArmColor");
-        if (nbt.contains("LeftArmMask")) leftArmMask = new ResourceLocation(nbt.getString("LeftArmMask"));
+        if (nbt.contains("LeftArmMask")) leftArmMask = ResourceLocation.parse(nbt.getString("LeftArmMask"));
 
         rightLegGlowing = nbt.getBoolean("RightLegEnabled");
         rightLegColor = nbt.getInt("RightLegColor");
-        if (nbt.contains("RightLegMask")) rightLegMask = new ResourceLocation(nbt.getString("RightLegMask"));
+        if (nbt.contains("RightLegMask")) rightLegMask = ResourceLocation.parse(nbt.getString("RightLegMask"));
 
         leftLegGlowing = nbt.getBoolean("LeftLegEnabled");
         leftLegColor = nbt.getInt("LeftLegColor");
-        if (nbt.contains("LeftLegMask")) leftLegMask = new ResourceLocation(nbt.getString("LeftLegMask"));
+        if (nbt.contains("LeftLegMask")) leftLegMask = ResourceLocation.parse(nbt.getString("LeftLegMask"));
     }
 }

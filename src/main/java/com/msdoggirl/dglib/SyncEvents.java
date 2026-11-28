@@ -2,53 +2,46 @@ package com.msdoggirl.dglib;
 
 import com.msdoggirl.dglib.capability.CapabilityHandler;
 import com.msdoggirl.dglib.network.GlowSyncPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
-@Mod.EventBusSubscriber(modid = DGLib.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = DGLib.MODID)
 public class SyncEvents {
-
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
-        if (!(event.getTarget() instanceof Player target)) return;
-        if (event.getEntity().level().isClientSide) return;
-
-        ServerPlayer tracker = (ServerPlayer) event.getEntity();
-        target.getCapability(CapabilityHandler.GLOW_CAPABILITY).ifPresent(data -> {
-            syncLimbTo(tracker, target.getUUID(), "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
-            syncLimbTo(tracker, target.getUUID(), "body", data.isBodyGlowing(), data.getBodyColor(), data.getBodyMask());
-            syncLimbTo(tracker, target.getUUID(), "right_arm", data.isRightArmGlowing(), data.getRightArmColor(), data.getRightArmMask());
-            syncLimbTo(tracker, target.getUUID(), "left_arm", data.isLeftArmGlowing(), data.getLeftArmColor(), data.getLeftArmMask());
-            syncLimbTo(tracker, target.getUUID(), "right_leg", data.isRightLegGlowing(), data.getRightLegColor(), data.getRightLegMask());
-            syncLimbTo(tracker, target.getUUID(), "left_leg", data.isLeftLegGlowing(), data.getLeftLegColor(), data.getLeftLegMask());
-        });
+        if (event.getEntity() instanceof ServerPlayer tracker && event.getTarget() instanceof ServerPlayer target)
+            sync(tracker, target);
     }
 
     @SubscribeEvent
-    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        Player player = event.getEntity();
-        if (player.level().isClientSide) return;
-
-        ServerPlayer serverPlayer = (ServerPlayer) player;
-        player.getCapability(CapabilityHandler.GLOW_CAPABILITY).ifPresent(data -> {
-            syncLimbTo(serverPlayer, player.getUUID(), "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
-            syncLimbTo(serverPlayer, player.getUUID(), "body", data.isBodyGlowing(), data.getBodyColor(), data.getBodyMask());
-            syncLimbTo(serverPlayer, player.getUUID(), "right_arm", data.isRightArmGlowing(), data.getRightArmColor(), data.getRightArmMask());
-            syncLimbTo(serverPlayer, player.getUUID(), "left_arm", data.isLeftArmGlowing(), data.getLeftArmColor(), data.getLeftArmMask());
-            syncLimbTo(serverPlayer, player.getUUID(), "right_leg", data.isRightLegGlowing(), data.getRightLegColor(), data.getRightLegMask());
-            syncLimbTo(serverPlayer, player.getUUID(), "left_leg", data.isLeftLegGlowing(), data.getLeftLegColor(), data.getLeftLegMask());
-        });
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) sync(player, player);
     }
 
-    private static void syncLimbTo(ServerPlayer recipient, UUID uuid, String limb, boolean enabled, int color, net.minecraft.resources.ResourceLocation mask) {
-        if (enabled && mask != null) {
-            DGLib.NETWORK.send(PacketDistributor.PLAYER.with(() -> recipient), new GlowSyncPacket(uuid, limb, color, true, mask));
-        }
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) sync(player, player);
+    }
+
+    private static void sync(ServerPlayer recipient, ServerPlayer target) {
+        var data = target.getData(CapabilityHandler.GLOW_DATA);
+        UUID uuid = target.getUUID();
+        send(recipient, uuid, "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
+        send(recipient, uuid, "body", data.isBodyGlowing(), data.getBodyColor(), data.getBodyMask());
+        send(recipient, uuid, "right_arm", data.isRightArmGlowing(), data.getRightArmColor(), data.getRightArmMask());
+        send(recipient, uuid, "left_arm", data.isLeftArmGlowing(), data.getLeftArmColor(), data.getLeftArmMask());
+        send(recipient, uuid, "right_leg", data.isRightLegGlowing(), data.getRightLegColor(), data.getRightLegMask());
+        send(recipient, uuid, "left_leg", data.isLeftLegGlowing(), data.getLeftLegColor(), data.getLeftLegMask());
+    }
+
+    private static void send(ServerPlayer recipient, UUID uuid, String limb, boolean enabled, int color, ResourceLocation mask) {
+        PacketDistributor.sendToPlayer(recipient, new GlowSyncPacket(uuid, limb, color, enabled && mask != null,
+                mask == null ? ResourceLocation.withDefaultNamespace("empty") : mask));
     }
 }
