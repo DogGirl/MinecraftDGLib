@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="Attribution-NonCommercial-ShareAlike 4.0 International"
 [[mods]]
 modId="dglib"
-version="1.5_alpha"
+version="1.8a-1.20.1"
 displayName="DGLib"
 authors="msdoggirl"
 description='''
@@ -13,6 +13,12 @@ description='''
     modId="forge"
     mandatory=true
     versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.dglib]]
+    modId="cyberwareplus"
+    mandatory=false
+    versionRange="(1.5,)"
     ordering="NONE"
     side="BOTH"
 [[mixins]]

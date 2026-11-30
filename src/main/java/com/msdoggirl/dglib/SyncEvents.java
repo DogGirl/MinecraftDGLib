@@ -2,6 +2,7 @@ package com.msdoggirl.dglib;
 
 import com.msdoggirl.dglib.capability.CapabilityHandler;
 import com.msdoggirl.dglib.network.GlowSyncPacket;
+import com.msdoggirl.dglib.network.SkinAppearance;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -20,6 +21,7 @@ public class SyncEvents {
         if (event.getEntity().level().isClientSide) return;
 
         ServerPlayer tracker = (ServerPlayer) event.getEntity();
+        if (target instanceof ServerPlayer subject) SkinAppearance.track(tracker, subject);
         target.getCapability(CapabilityHandler.GLOW_CAPABILITY).ifPresent(data -> {
             syncLimbTo(tracker, target.getUUID(), "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
             syncLimbTo(tracker, target.getUUID(), "body", data.isBodyGlowing(), data.getBodyColor(), data.getBodyMask());
@@ -36,6 +38,7 @@ public class SyncEvents {
         if (player.level().isClientSide) return;
 
         ServerPlayer serverPlayer = (ServerPlayer) player;
+        SkinAppearance.track(serverPlayer, serverPlayer);
         player.getCapability(CapabilityHandler.GLOW_CAPABILITY).ifPresent(data -> {
             syncLimbTo(serverPlayer, player.getUUID(), "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
             syncLimbTo(serverPlayer, player.getUUID(), "body", data.isBodyGlowing(), data.getBodyColor(), data.getBodyMask());
