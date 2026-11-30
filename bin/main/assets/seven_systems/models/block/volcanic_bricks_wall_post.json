@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/template_wall_post",
-  "textures": {
-    "wall": "seven_systems:block/volcanic_bricks"
-  }
-}
