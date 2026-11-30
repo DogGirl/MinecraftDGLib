@@ -9,16 +9,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-
-import com.google.gson.JsonParser;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.io.BufferedReader;
+import com.msdoggirl.dglib.network.SkinAppearance;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashMap;
@@ -102,6 +95,21 @@ public class SkinSwapper {
 
     public static void regenerateSwappedSkin(UUID uuid) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.getConnection() == null) return;
+        if (mc.player.getUUID().equals(uuid)) publishPending = true;
+        rebuildTexture(uuid);
+    }
+
+    private static void rebuildTexture(UUID uuid) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!playerFullSkinPaths.containsKey(uuid) && getActiveLimbSwaps(uuid).isEmpty()
+                && getActiveLimbOverlays(uuid).isEmpty() && getActiveTintedOverlays(uuid).isEmpty()) {
+            removeSwappedSkin(uuid);
+            NativeImage cached = playerOriginalSkinImages.remove(uuid);
+            if (cached != null) cached.close();
+            playerOriginalSkinLocations.remove(uuid);
+            return;
+        }
         AbstractClientPlayer player = (AbstractClientPlayer) mc.level.getPlayerByUUID(uuid);
         if (player == null) return;
 
@@ -111,20 +119,18 @@ public class SkinSwapper {
         ResourceLocation originalLocation = info.getSkin().texture();
         NativeImage originalImage = playerOriginalSkinImages.get(uuid);
 
-        if (originalImage == null) {
-            originalImage = backupOriginalSkin(player, originalLocation);
-            if (originalImage == null) return;
-            playerOriginalSkinImages.put(uuid, originalImage);
-            playerOriginalSkinLocations.put(uuid, originalLocation);
-        } else if (!originalLocation.equals(playerOriginalSkinLocations.get(uuid))) {
-            // Skin changed externally
-            originalImage.close();
-            originalImage = backupOriginalSkin(player, originalLocation);
-            if (originalImage == null) return;
+        if (originalImage == null || !originalLocation.equals(playerOriginalSkinLocations.get(uuid))) {
+            NativeImage updated = backupOriginalSkin(originalLocation);
+            if (updated == null) {
+                removeSwappedSkin(uuid);
+                playerOriginalSkinLocations.put(uuid, null);
+                return;
+            }
+            if (originalImage != null) originalImage.close();
+            originalImage = updated;
             playerOriginalSkinImages.put(uuid, originalImage);
             playerOriginalSkinLocations.put(uuid, originalLocation);
         }
-
         NativeImage modified = new NativeImage(originalImage.format(), originalImage.getWidth(), originalImage.getHeight(), false);
         copyFullImage(originalImage, modified);
 
@@ -168,13 +174,6 @@ public class SkinSwapper {
             }
         }
 
-        // If no changes, don't register new texture
-        if (fullPath == null && limbs.isEmpty() && overlays.isEmpty() && tintedOverlays.isEmpty()) {
-            modified.close();
-            removeSwappedSkin(uuid);
-            return;
-        }
-
         // Register or update dynamic texture
         DynamicTexture texture = new DynamicTexture(modified);
         ResourceLocation newRL = mc.getTextureManager().register("dglib_swapped_" + uuid.toString().replace("-", ""), texture);
@@ -191,121 +190,84 @@ public class SkinSwapper {
         }
     }
 
-    private static NativeImage backupOriginalSkin(AbstractClientPlayer player, ResourceLocation rl) {
+    private static SkinAppearance lastPublished;
+    private static boolean publishPending;
+    private static final Map<UUID, SkinAppearance> incoming = new HashMap<>();
+
+    private static SkinAppearance snapshot(UUID id) {
+        List<SkinAppearance.Layer> layers = new ArrayList<>();
+        String full = playerFullSkinPaths.get(id);
+        if (full != null) layers.add(new SkinAppearance.Layer(SkinAppearance.Kind.REPLACE, "full", full, -1));
+        getActiveLimbSwaps(id).forEach((part, path) ->
+                layers.add(new SkinAppearance.Layer(SkinAppearance.Kind.REPLACE, part, path, -1)));
+        getActiveLimbOverlays(id).forEach((part, path) ->
+                layers.add(new SkinAppearance.Layer(SkinAppearance.Kind.OVERLAY, part, path, -1)));
+        getActiveTintedOverlays(id).forEach((part, overlay) ->
+                layers.add(new SkinAppearance.Layer(SkinAppearance.Kind.TINT, part, overlay.path, overlay.tintColor)));
+        return new SkinAppearance(id, layers);
+    }
+
+    public static void receive(SkinAppearance appearance) {
+        incoming.put(appearance.player(), appearance);
+    }
+
+    public static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        //String testUUID = "58933e99-9e98-42dd-bbb9-a383b01bd154";
-        //String uuidNoDashes = testUUID.replace("-", "");
-        String uuidNoDashes = player.getUUID().toString().replace("-", "");
+        if (mc.player == null || mc.level == null || mc.getConnection() == null) return;
+        if (publishPending) {
+            SkinAppearance state = snapshot(mc.player.getUUID());
+            if (!state.equals(lastPublished)) state.publish();
+            lastPublished = state;
+            publishPending = false;
+        }
+        var pending = incoming.values().iterator();
+        while (pending.hasNext()) {
+            SkinAppearance state = pending.next();
+            UUID id = state.player();
+            if (!state.layers().isEmpty() && (mc.level.getPlayerByUUID(id) == null || mc.getConnection().getPlayerInfo(id) == null)) continue;
+            pending.remove();
 
-        // Mojang official profile API fetch
-        String profileUrlStr = "https://sessionserver.mojang.com/session/minecraft/profile/" + uuidNoDashes + "?unsigned=false";
-        try {
-            URL profileUrl = new URL(profileUrlStr);
-            HttpURLConnection profileConn = (HttpURLConnection) profileUrl.openConnection();
-            profileConn.setRequestMethod("GET");
-            profileConn.setConnectTimeout(5000);
-            profileConn.setReadTimeout(10000);
-            if (profileConn.getResponseCode() == 200) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(profileConn.getInputStream(), StandardCharsets.UTF_8))) {
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        sb.append(line).append('\n');
+            playerFullSkinPaths.remove(id);
+            playerActiveLimbSwaps.remove(id);
+            playerActiveOverlays.remove(id);
+            playerActiveTintedOverlays.remove(id);
+            for (SkinAppearance.Layer layer : state.layers()) {
+                switch (layer.kind()) {
+                    case REPLACE -> {
+                        if (layer.part().equals("full")) playerFullSkinPaths.put(id, layer.path());
+                        else getActiveLimbSwaps(id).put(layer.part(), layer.path());
                     }
-                    String json = sb.toString();
-                    JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                    JsonArray properties = root.getAsJsonArray("properties");
-                    if (properties != null && properties.size() > 0) {
-                        JsonObject texturesProp = null;
-                        for (JsonElement propElem : properties) {
-                            JsonObject prop = propElem.getAsJsonObject();
-                            if ("textures".equals(prop.get("name").getAsString())) {
-                                texturesProp = prop;
-                                break;
-                            }
-                        }
-                        if (texturesProp != null) {
-                            String value = texturesProp.get("value").getAsString();
-                            byte[] decodedBytes = Base64.getDecoder().decode(value);
-                            String texturesJson = new String(decodedBytes, StandardCharsets.UTF_8);
-                            JsonObject texturesRoot = JsonParser.parseString(texturesJson).getAsJsonObject();
-                            JsonObject texturesObj = texturesRoot.getAsJsonObject("textures");
-                            if (texturesObj.has("SKIN")) {
-                                JsonObject skinObj = texturesObj.getAsJsonObject("SKIN");
-                                String skinUrlStr = skinObj.get("url").getAsString();
-                                URL skinUrl = new URL(skinUrlStr);
-                                HttpURLConnection skinConn = (HttpURLConnection) skinUrl.openConnection();
-                                skinConn.setRequestMethod("GET");
-                                skinConn.setConnectTimeout(5000);
-                                skinConn.setReadTimeout(10000);
-                                if (skinConn.getResponseCode() == 200) {
-                                    try (InputStream stream = skinConn.getInputStream()) {
-                                        NativeImage img = NativeImage.read(stream);
-                                        if (isValidSkin(img)) {
-                                            System.out.println("Skin fetched from Mojang servers.");
-                                            return img;
-                                        }
-                                        img.close();
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    case OVERLAY -> getActiveLimbOverlays(id).put(layer.part(), layer.path());
+                    case TINT -> getActiveTintedOverlays(id).put(layer.part(), new TintedOverlay(layer.path(), layer.tint()));
                 }
             }
-        } catch (Exception ignored) {}
+            rebuildTexture(id);
+            if (id.equals(mc.player.getUUID())) lastPublished = snapshot(id);
+        }
+        // Vanilla can finish loading an account skin after the first composite was made.
+        for (UUID id : new ArrayList<>(playerOriginalSkinLocations.keySet())) {
+            PlayerInfo info = mc.getConnection().getPlayerInfo(id);
+            if (info != null && !info.getSkin().texture().equals(playerOriginalSkinLocations.get(id))) rebuildTexture(id);
+        }
+    }
 
-        // Try to load from resource manager (local files or packs)
+    private static NativeImage backupOriginalSkin(ResourceLocation location) {
+        // Read the texture selected by vanilla, including its legacy skin conversion.
+        var manager = Minecraft.getInstance().getTextureManager();
+        var texture = manager.getTexture(location);
+        if (texture == net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getTexture()) return null;
+        int previous = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
         try {
-            var resource = mc.getResourceManager().getResource(rl);
-            if (resource.isPresent()) {
-                try (InputStream stream = resource.get().open()) {
-                    NativeImage img = NativeImage.read(stream);
-                    if (isValidSkin(img)) {
-                        return img;
-                    }
-                    img.close();
-                }
-            }
-        } catch (Exception ignored) {}
-
-        // Minotar fallback using player's UUID
-        String minotarUrl = "https://minotar.net/skin/" + uuidNoDashes;
-        try {
-            URL url = new URL(minotarUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("HEAD");
-            if (conn.getResponseCode() == 200) {
-                try (InputStream stream = url.openStream()) {
-                    NativeImage img = NativeImage.read(stream);
-                    if (isValidSkin(img)) {
-                        System.out.println("Skin fetched from Minotar fallback.");
-                        return img;
-                    }
-                    img.close();
-                }
-            }
-        } catch (Exception ignored) {}
-
-        // Default Steve/Alex based on model
-        ResourceLocation defaultRL = player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM ?
-                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/slim/alex.png") :
-                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
-
-        try {
-            var resource = mc.getResourceManager().getResource(defaultRL);
-            if (resource.isPresent()) {
-                try (InputStream stream = resource.get().open()) {
-                    NativeImage img = NativeImage.read(stream);
-                    if (isValidSkin(img)) {
-                        return img;
-                    }
-                    img.close();
-                }
-            }
-        } catch (Exception ignored) {}
-
-        return null;
+            texture.bind();
+            int width = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
+            int height = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
+            if (width != 64 || height != 64) return null;
+            NativeImage image = new NativeImage(width, height, false);
+            image.downloadTexture(0, false);
+            return image;
+        } finally {
+            com.mojang.blaze3d.platform.GlStateManager._bindTexture(previous);
+        }
     }
 
     private static boolean isValidSkin(NativeImage img) {
@@ -446,6 +408,9 @@ public class SkinSwapper {
             if (img != null) img.close();
             removeSwappedSkin(uuid);
         }
+        incoming.clear();
+        publishPending = false;
+        lastPublished = null;
         playerOriginalSkinLocations.clear();
         playerActiveLimbSwaps.clear();
         playerFullSkinPaths.clear();

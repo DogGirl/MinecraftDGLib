@@ -2,6 +2,7 @@ package com.msdoggirl.dglib;
 
 import com.msdoggirl.dglib.capability.CapabilityHandler;
 import com.msdoggirl.dglib.network.GlowSyncPacket;
+import com.msdoggirl.dglib.network.SkinAppearance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,8 +16,10 @@ import java.util.UUID;
 public class SyncEvents {
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
-        if (event.getEntity() instanceof ServerPlayer tracker && event.getTarget() instanceof ServerPlayer target)
+        if (event.getEntity() instanceof ServerPlayer tracker && event.getTarget() instanceof ServerPlayer target) {
+
             sync(tracker, target);
+        }
     }
 
     @SubscribeEvent
@@ -30,6 +33,7 @@ public class SyncEvents {
     }
 
     private static void sync(ServerPlayer recipient, ServerPlayer target) {
+        SkinAppearance.track(recipient, target);
         var data = target.getData(CapabilityHandler.GLOW_DATA);
         UUID uuid = target.getUUID();
         send(recipient, uuid, "head", data.isHeadGlowing(), data.getHeadColor(), data.getHeadMask());
