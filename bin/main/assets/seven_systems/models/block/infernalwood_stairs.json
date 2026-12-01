@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/stairs",
-  "textures": {
-    "bottom": "seven_systems:block/infernalwood_planks",
-    "side": "seven_systems:block/infernalwood_planks",
-    "top": "seven_systems:block/infernalwood_planks"
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/slab_top",
-  "textures": {
-    "bottom": "seven_systems:block/smooth_grimstone",
-    "side": "seven_systems:block/smooth_grimstone",
-    "top": "seven_systems:block/smooth_grimstone"
-  }
-}
